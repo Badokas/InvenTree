@@ -316,20 +316,35 @@ class DataImportSession(models.Model):
                 if f'_import_as_{key}' in self.field_overrides:
                     row_value = row.data.get(key)
                     import_as = self.field_overrides.get(f'_import_as_{key}')
-                    results_with_pk = []
-
-                    if import_as == 'Part.IPN':
-                        Part = apps.get_model('part', 'Part')
-                        results_with_pk = Part.objects.filter(IPN=row_value)
-
-                    elif import_as == 'Part.name':
-                        Part = apps.get_model('part', 'Part')
-                        results_with_pk = Part.objects.filter(name=row_value)
-
-                    if results_with_pk.count() == 1:
-                        results_with_pk = results_with_pk.first()
-                        # Update the value in the row
-                        row.data[key] = results_with_pk.pk
+                    
+                    # Parse the import_as format: "ModelName.field_name"
+                    if '.' in import_as:
+                        model_name, field_name = import_as.split('.', 1)
+                        
+                        # Get the serializer to access the related model
+                        serializer_class = self.serializer_class
+                        if serializer_class:
+                            try:
+                                # Get the field from the serializer
+                                serializer = serializer_class()
+                                field = serializer.fields.get(key)
+                                
+                                # Check if it's a relational field
+                                if hasattr(field, 'queryset') and field.queryset is not None:
+                                    model_class = field.queryset.model
+                                    
+                                    # Verify the model name matches
+                                    if model_class.__name__ == model_name:
+                                        # Query using the specified field
+                                        results_with_pk = model_class.objects.filter(**{field_name: row_value})
+                                        
+                                        if results_with_pk.count() == 1:
+                                            results_with_pk = results_with_pk.first()
+                                            # Update the value in the row
+                                            row.data[key] = results_with_pk.pk
+                            except (AttributeError, KeyError, TypeError):
+                                # Field not found or not a relational field, skip
+                                pass
 
             row.valid = row.validate(commit=False)
             imported_rows.append(row)

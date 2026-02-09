@@ -170,7 +170,7 @@ function ImporterDefaultField({
   );
 }
 
-function ImporterPartImportAsSelect({
+function ImporterImportAsSelect({
   column,
   session
 }: Readonly<{
@@ -266,7 +266,7 @@ function ImporterColumnTableRow({
       </Table.Td>
       {showImportAsColumn && (
         <Table.Td>
-          <ImporterPartImportAsSelect column={column} session={session} />
+          <ImporterImportAsSelect column={column} session={session} />
         </Table.Td>
       )}
       <Table.Td>
